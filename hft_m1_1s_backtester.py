@@ -258,9 +258,9 @@ def load_ohlc_data(symbol: str, interval: str) -> pd.DataFrame:
     print(f"🔍 DEBUG: Loading OHLC data for {symbol} {interval}")
     
     if interval == "1s":
-        path = f"data/BTCUSDT_{interval}_APR10-2024.parquet"
+        path = f"data/monthly/BTCUSDT_{interval}/cache/cached_klines.parquet"
     elif interval == "1m":
-        path = f"data/BTCUSDT_{interval}_APR10-2024.parquet"
+        path = f"data/monthly/BTCUSDT_{interval}/cache/cached_klines.parquet"
     else:
         raise ValueError(f"Unsupported interval: {interval}")
     
@@ -762,7 +762,7 @@ def backtest_strategies(g: pd.DataFrame, cfg: GlobalConfig, sp: StrategyParams, 
 def main():
     ap = argparse.ArgumentParser(description="HFT 1s+1m Backtester (taker-only)")
     ap.add_argument("--lob_csv", type=str, required=False,
-                    default="data/BOOK_BINANCE_BTC-USDT_APR10-2024.parquet",
+                    default="data/BOOK_BINANCE_BTC-USDT_APR-2024.parquet",
                     help="Path to LOB snapshots Parquet (20 levels).")
     ap.add_argument("--symbol", type=str, default="BTC-USDT")
     ap.add_argument("--output_dir", type=str, default="../../reports_debug")
@@ -770,9 +770,9 @@ def main():
     ap.add_argument("--fee_taker_bps", type=float, default=5.0)
     ap.add_argument("--slippage_ticks", type=int, default=1)
     ap.add_argument("--k_spread_ticks", type=int, default=2)
-    ap.add_argument("--start_time", type=str, default="2024-04-10", help="Start time for backtest (YYYY-MM-DD)")
-    ap.add_argument("--end_time", type=str, default=None, help="End time for backtest (YYYY-MM-DD)")
-    ap.add_argument("--test_days", type=int, default=1, help="Number of days to test (default: 1 day)")
+    ap.add_argument("--start_time", type=str, default="2024-04-01", help="Start time for backtest (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS)")
+    ap.add_argument("--end_time", type=str, default=None, help="End time for backtest (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS)")
+    ap.add_argument("--test_days", type=float, default=1.0, help="Number of days to test (default: 1.0 day, can use 0.5 for 12 hours)")
     args = ap.parse_args()
 
     os.makedirs(args.output_dir, exist_ok=True)
@@ -797,10 +797,18 @@ def main():
     print(f"🔍 DEBUG: Start time: {args.start_time}")
     print(f"🔍 DEBUG: Test days: {args.test_days}")
     
-    # Convert start_time to datetime
-    start_dt = pd.to_datetime(args.start_time, utc=True)
+    # Convert start_time to datetime with flexible parsing
+    try:
+        start_dt = pd.to_datetime(args.start_time, utc=True)
+    except:
+        # Try parsing with different formats
+        start_dt = pd.to_datetime(args.start_time, utc=True, format='ISO8601')
+    
     if args.end_time:
-        end_dt = pd.to_datetime(args.end_time, utc=True)
+        try:
+            end_dt = pd.to_datetime(args.end_time, utc=True)
+        except:
+            end_dt = pd.to_datetime(args.end_time, utc=True, format='ISO8601')
     else:
         end_dt = start_dt + pd.Timedelta(days=args.test_days)
     
